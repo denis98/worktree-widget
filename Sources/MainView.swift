@@ -10,13 +10,14 @@ import SwiftUI
     window.toolbarStyle = .unified
     window.isReleasedWhenClosed = false
     window.setContentSize(NSSize(width: 480, height: 660))
+    model.window = window
     return window
 }
 
 struct MainView: View {
     @ObservedObject var model: Model
     @State private var editingFolders = false
-    @State private var hovered: String?
+    @State private var startsAtLogin = false
 
     var body: some View {
         let status = model.status
@@ -28,6 +29,13 @@ struct MainView: View {
         .toolbar { toolbar }
         .onChange(of: model.days) { model.publish() }
         .sheet(isPresented: $editingFolders) { FoldersView(model: model) }
+        .task { await checkLoginItem() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in Task { await checkLoginItem() } }
+    }
+
+    /// Asks another process and waits for the answer, so never do this while drawing.
+    private func checkLoginItem() async {
+        startsAtLogin = await Task.detached { SMAppService.mainApp.status == .enabled }.value
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
@@ -41,10 +49,11 @@ struct MainView: View {
                 .popover(isPresented: $model.showsHelp, arrowEdge: .bottom) { HelpView() }
             Menu {
                 Toggle(L("Start at login"), isOn: Binding(
-                    get: { SMAppService.mainApp.status == .enabled },
+                    get: { startsAtLogin },
                     set: { on in
                         do { try on ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister() }
                         catch { model.show(error.localizedDescription, isError: true) }
+                        Task { await checkLoginItem() }
                     }))
                 Divider()
                 Button(L("Quit")) { NSApp.terminate(nil) }
@@ -66,9 +75,10 @@ struct MainView: View {
     }
 
     private func list(_ status: Status) -> some View {
-        List {
+        let selected = model.selected
+        return List(selection: $model.selection) {
             Section {
-                ForEach(status.stale) { row($0) }
+                ForEach(status.stale) { row($0, selected: selected) }
                 if status.stale.isEmpty { Text(L("None")).foregroundStyle(.tertiary) }
             } header: {
                 HStack(spacing: 6) {
@@ -82,51 +92,114 @@ struct MainView: View {
             let recent = status.trees.filter { !$0.isStale(days: model.days) }
             if !recent.isEmpty {
                 Section {
-                    ForEach(recent) { row($0) }
+                    ForEach(recent) { row($0, selected: selected) }
                 } header: {
                     HStack { Text(L("Recently used")); Spacer(); Text(worktreeSize(recent) ?? "") }
                 }
             }
         }
         .listStyle(.inset)
-        .disabled(model.busy != nil)
-        .safeAreaInset(edge: .bottom, spacing: 0) { footer(status) }
+        .onDeleteCommand { model.confirmAndRemove(selected) }
+        .onExitCommand { model.selection = [] }
+        .safeAreaInset(edge: .bottom, spacing: 0) { footer(status, selected: selected) }
     }
 
-    private func row(_ tree: Worktree) -> some View {
+    private func row(_ tree: Worktree, selected: [Worktree]) -> some View {
+        // A right click on one of several selected rows means all of them.
+        let together = selected.count > 1 && model.selection.contains(tree.id)
+        return WorktreeRow(tree: tree, canRemove: tree.removable && !model.removing) { model.confirmAndRemove([tree]) }
+            .listRowSeparator(.hidden)
+            .selectionDisabled(!tree.removable)
+            .contextMenu {
+                Button(L("Show in Finder")) { reveal(together ? selected : [tree]) }.disabled(tree.missing)
+                Button(together ? removeTitle(selected) + "…" : L("Remove")) { model.confirmAndRemove(together ? selected : [tree]) }
+                    .disabled(!tree.removable || model.removing)
+            }
+    }
+
+    private func removeTitle(_ trees: [Worktree]) -> String {
+        worktreeSize(trees).map { L("Remove \(trees.count) (\($0))") } ?? L("Remove \(trees.count)")
+    }
+
+    private func footer(_ status: Status, selected: [Worktree]) -> some View {
+        VStack(spacing: 0) {
+            Divider()
+            HStack(spacing: 8) {
+                if let busy = model.busy {
+                    ProgressView().controlSize(.small)
+                    Text(busy).lineLimit(1)
+                } else if let note = model.note {
+                    Image(systemName: model.noteIsError ? "xmark.octagon.fill" : "checkmark.circle.fill").foregroundStyle(model.noteIsError ? .red : .green)
+                    Text(note).textSelection(.enabled).lineLimit(8).fixedSize(horizontal: false, vertical: true).help(note)
+                } else if !status.dirty.isEmpty {
+                    WorktreeState.uncommitted.icon.font(.system(size: 15))
+                    Text(L("\(status.dirty.count) with uncommitted work")).foregroundStyle(.primary)
+                        .help(status.dirty.map(\.name).joined(separator: "\n"))
+                } else {
+                    Text(L("Checked at \(model.checked.formatted(date: .omitted, time: .shortened))"))
+                }
+                Spacer(minLength: 8)
+                if selected.isEmpty {
+                    Button { model.confirmAndRemoveSafe() } label: {
+                        Text(status.safe.isEmpty ? L("Nothing to clean up") : cleanupTitle(status) + "…").padding(.horizontal, 4)
+                    }
+                    .controlSize(.large).buttonStyle(.borderedProminent)
+                    .disabled(status.safe.isEmpty || model.busy != nil || model.removing)
+                    .help(L("Removes only worktrees that are unused and clean. Branches stay. Files ignored by Git, such as node_modules or .env, are deleted for good."))
+                } else {
+                    Button { model.selection = [] } label: { Image(systemName: "xmark.circle") }
+                        .buttonStyle(.borderless).help(L("Clear selection")).accessibilityLabel(L("Clear selection"))
+                    Button { model.confirmAndRemove(selected) } label: { Text(removeTitle(selected) + "…").padding(.horizontal, 4) }
+                        .controlSize(.large).buttonStyle(.borderedProminent)
+                        .disabled(model.removing)
+                        .help(L("Removes the selected worktrees. Uncommitted work is saved in a backup branch first."))
+                }
+            }
+            .font(.callout).foregroundStyle(.secondary)
+            .padding(.horizontal, 16).padding(.vertical, 10)
+        }
+        .background(.bar)
+    }
+}
+
+@MainActor private func reveal(_ trees: [Worktree]) {
+    NSWorkspace.shared.activateFileViewerSelecting(trees.filter { !$0.missing }.map { URL(fileURLWithPath: $0.path) })
+}
+
+/// A view of its own, so that moving the pointer only redraws the rows it touches and not the whole window.
+struct WorktreeRow: View {
+    let tree: Worktree
+    let canRemove: Bool
+    let remove: () -> Void
+    @State private var hovered = false
+
+    var body: some View {
         HStack(spacing: 10) {
             tree.state.icon.font(.system(size: 18))
             VStack(alignment: .leading, spacing: 1) {
                 Text(tree.name).lineLimit(1).truncationMode(.middle)
-                detail(tree).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                detail.font(.callout).foregroundStyle(.secondary).lineLimit(1)
             }
             .help(tree.error ?? tree.path)
             Spacer(minLength: 0)
             AgentIcon(agent: tree.agent, size: 18)
             Text(worktreeSize([tree]) ?? "–").monospacedDigit().foregroundStyle(.secondary).frame(width: 58, alignment: .trailing)
             HStack(spacing: 8) {
-                Button { reveal(tree) } label: { Image(systemName: "folder") }
+                Button { reveal([tree]) } label: { Image(systemName: "folder") }
                     .disabled(tree.missing).help(L("Show in Finder")).accessibilityLabel("\(tree.name): " + L("Show in Finder"))
-                Button { model.confirmAndRemove(tree) } label: { Image(systemName: "trash") }
-                    .disabled(!tree.removable).help(tree.removable ? L("Remove") : tree.state.explanation)
+                Button { remove() } label: { Image(systemName: "trash") }
+                    .disabled(!canRemove).help(tree.removable ? L("Remove") : tree.state.explanation)
                     .accessibilityLabel("\(tree.name): " + L("Remove"))
             }
             .buttonStyle(.borderless)
-            .opacity(hovered == tree.path ? 1 : 0.45)  // quiet, but always there to be found
+            .opacity(hovered ? 1 : 0.45)  // quiet, but always there to be found
         }
         .padding(.vertical, 3)
-        .listRowSeparator(.hidden)
         .contentShape(Rectangle())
-        .onHover { inside in if inside { hovered = tree.path } else if hovered == tree.path { hovered = nil } }
-        .contextMenu {
-            Button(L("Show in Finder")) { reveal(tree) }.disabled(tree.missing)
-            Button(L("Remove")) { model.confirmAndRemove(tree) }.disabled(!tree.removable)
-        }
+        .onHover { hovered = $0 }
     }
 
-    private func reveal(_ tree: Worktree) { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: tree.path)]) }
-
-    private func detail(_ tree: Worktree) -> Text {
+    private var detail: Text {
         let open = [
             tree.error == nil ? nil : L("unreadable"),
             tree.operation.map { L("\($0) in progress") },
@@ -138,42 +211,12 @@ struct MainView: View {
         let info = Text(verbatim: "\(tree.repoName) · \(tree.age)")
         return open.isEmpty ? info : info + Text(verbatim: " · ") + Text(open.joined(separator: ", ")).foregroundStyle(.primary)
     }
-
-    private func footer(_ status: Status) -> some View {
-        VStack(spacing: 0) {
-            Divider()
-            HStack(spacing: 8) {
-                if let busy = model.busy {
-                    ProgressView().controlSize(.small)
-                    Text(busy).lineLimit(1)
-                } else if let note = model.note {
-                    Image(systemName: model.noteIsError ? "xmark.octagon.fill" : "checkmark.circle.fill").foregroundStyle(model.noteIsError ? .red : .green)
-                    Text(note).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-                } else if !status.dirty.isEmpty {
-                    WorktreeState.uncommitted.icon.font(.system(size: 15))
-                    Text(L("\(status.dirty.count) with uncommitted work")).foregroundStyle(.primary)
-                        .help(status.dirty.map(\.name).joined(separator: "\n"))
-                } else {
-                    Text(L("Checked at \(model.checked.formatted(date: .omitted, time: .shortened))"))
-                }
-                Spacer(minLength: 8)
-                Button { model.confirmAndRemoveSafe() } label: {
-                    Text(status.safe.isEmpty ? L("Nothing to clean up") : cleanupTitle(status) + "…").padding(.horizontal, 4)
-                }
-                .controlSize(.large).buttonStyle(.borderedProminent)
-                .disabled(status.safe.isEmpty || model.busy != nil)
-                .help(L("Removes only worktrees that are unused and clean. Branches stay. Files ignored by Git, such as node_modules or .env, are deleted for good."))
-            }
-            .font(.callout).foregroundStyle(.secondary)
-            .padding(.horizontal, 16).padding(.vertical, 10)
-        }
-        .background(.bar)
-    }
 }
 
 struct FoldersView: View {
     @ObservedObject var model: Model
     @Environment(\.dismiss) private var dismiss
+    @State private var unreadable: Set<String> = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -188,7 +231,7 @@ struct FoldersView: View {
                         Image(systemName: "folder").foregroundStyle(.secondary)
                         Text((folder as NSString).abbreviatingWithTildeInPath).lineLimit(1).truncationMode(.middle).help(folder)
                         Spacer()
-                        if !isReadable(folder) {
+                        if unreadable.contains(folder) {
                             Text(L("not readable")).font(.callout).foregroundStyle(.orange)
                                 .help(L("The folder does not exist, its disk is not connected, or macOS denies access."))
                         }
@@ -208,5 +251,10 @@ struct FoldersView: View {
         }
         .padding(20)
         .frame(width: 440)
+        // A network disk may take its time to answer.
+        .task(id: model.folders) {
+            let folders = model.folders
+            unreadable = await Task.detached { Set(folders.filter { !isReadable($0) }) }.value
+        }
     }
 }

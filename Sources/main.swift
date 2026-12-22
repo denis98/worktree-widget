@@ -40,7 +40,7 @@ import SwiftUI
         guard urls.contains(where: { $0.host() == "cleanup" }) else { return }
         Task {
             while model.busy != nil { try? await Task.sleep(for: .seconds(0.2)) }
-            if !model.status.safe.isEmpty, NSApp.modalWindow == nil { model.confirmAndRemoveSafe() }
+            if NSApp.modalWindow == nil { model.confirmAndRemoveSafe() }
         }
     }
 }

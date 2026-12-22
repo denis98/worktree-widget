@@ -55,6 +55,8 @@ func run(_ executable: String, _ args: [String], acceptFailureWithOutput: Bool =
     process.standardOutput = out
     process.standardError = err
     process.standardInput = FileHandle.nullDevice
+    // Many of these run at once and read a lot. Apps in use, this one included, come first.
+    process.qualityOfService = .utility
     try process.run()
     // Drain both pipes at once, or git blocks when it writes a lot to stderr.
     DispatchQueue.global().async(group: group) { errors.data = err.fileHandleForReading.readDataToEndOfFile() }
@@ -131,9 +133,12 @@ func unfinishedOperation(gitDir: String) -> String? {
 
 /// Files whose changes "git status" conceals, because someone set skip-worktree or assume-unchanged on them.
 func hiddenChanges(_ path: String) throws -> [String] {
-    let marked = try git(path, "ls-files", "-v", "-s", "-z").split(separator: "\0").compactMap { entry -> (hash: Substring, file: String)? in
+    // Lists every file of the repository. Comparing bytes is about three times faster than characters.
+    let marked = try git(path, "ls-files", "-v", "-s", "-z").utf8.split(separator: 0).compactMap { bytes -> (hash: Substring, file: String)? in
         // <tag> <mode> <hash> <stage>\t<file>, the tag is S for skip-worktree and lowercase for assume-unchanged
-        guard let tag = entry.first, tag == "S" || tag.isLowercase, let tab = entry.firstIndex(of: "\t") else { return nil }
+        guard let tag = bytes.first, tag == UInt8(ascii: "S") || (UInt8(ascii: "a")...UInt8(ascii: "z")).contains(tag) else { return nil }
+        let entry = Substring(bytes)
+        guard let tab = entry.firstIndex(of: "\t") else { return nil }
         let fields = entry[..<tab].split(separator: " "), file = String(entry[entry.index(after: tab)...])
         // In a sparse checkout most of these files do not exist.
         guard fields.count == 4, fields[1] != "160000", FileManager.default.fileExists(atPath: path + "/" + file) else { return nil }

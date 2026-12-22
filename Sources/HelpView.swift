@@ -21,7 +21,8 @@ struct HelpView: View {
             } else {
                 entry(L("Unused"), L("Counts from the last commit, checkout, change to an uncommitted file or Claude Code session, whichever is latest.")) { symbol("clock") }
                 entry(L("Safe cleanup"), L("Removes only worktrees that are unused and clean. Branches stay. Files ignored by Git, such as node_modules or .env, are deleted for good.")) { symbol("sparkles") }
-                entry(L("Uncommitted work"), L("Remove such worktrees one by one with the trash button. Everything Git does not ignore is committed to a local branch “backup/…” first.")) { symbol("lifepreserver") }
+                entry(L("Uncommitted work"), L("Remove such worktrees with the trash button or by selecting them. Everything Git does not ignore is committed to a local branch “backup/…” first.")) { symbol("lifepreserver") }
+                entry(L("Select several"), L("Click worktrees while holding ⌘ or ⇧, then remove them together. Those that cannot be removed cannot be selected.")) { symbol("checklist") }
                 entry(L("Disk space"), L("Includes node_modules and build output and is measured every 6 hours. A little less may become free, because macOS shares identical files.")) { symbol("internaldrive") }
                 entry(L("App icon"), L("Shows which app manages the worktree, such as Claude or Codex. No icon means that none was recognized.")) { symbol("app.dashed") }
                 entry(L("Widget"), L("Shows the worktrees that have been unused the longest. This app has to run in the background to keep it up to date.")) { symbol("square.grid.2x2") }
