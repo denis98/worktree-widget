@@ -26,7 +26,7 @@ struct Status: Codable {
 
 /// The one state a worktree is marked with, the most urgent first.
 enum WorktreeState: CaseIterable {
-    case unreadable, missing, operation, uncommitted, unpushed, locked, inUse, clean
+    case unreadable, missing, operation, nested, uncommitted, unpushed, locked, inUse, clean
 
     // Every state has its own symbol, so color never carries the meaning alone.
     var symbol: String {
@@ -34,6 +34,7 @@ enum WorktreeState: CaseIterable {
         case .unreadable: "xmark.circle.fill"
         case .missing: "questionmark.circle.fill"
         case .operation: "arrow.triangle.2.circlepath.circle.fill"
+        case .nested: "shippingbox.circle.fill"
         case .uncommitted: "pencil.circle.fill"
         case .unpushed: "arrow.up.circle.fill"
         case .locked: "lock.circle.fill"
@@ -47,6 +48,7 @@ enum WorktreeState: CaseIterable {
         case .unreadable: .red
         case .missing, .locked: .gray
         case .operation: .purple
+        case .nested: .brown
         case .uncommitted: .orange
         case .unpushed: .yellow
         case .inUse: .blue
@@ -59,6 +61,7 @@ enum WorktreeState: CaseIterable {
         case .unreadable: L("Unreadable")
         case .missing: L("Folder missing")
         case .operation: L("Git operation in progress")
+        case .nested: L("Contains a repository")
         case .uncommitted: L("Uncommitted work")
         case .unpushed: L("Not pushed")
         case .locked: L("Locked")
@@ -72,6 +75,7 @@ enum WorktreeState: CaseIterable {
         case .unreadable: L("Git could not read this worktree. It cannot be removed here.")
         case .missing: L("The folder is gone. Removing only clears the entry in Git.")
         case .operation: L("A rebase, merge, cherry-pick, revert or bisect is unfinished. Finish or abort it before removing.")
+        case .nested: L("Another worktree or a repository with work of its own lies inside. Move or remove it first.")
         case .uncommitted: L("Files are changed or new. Before removal, they are saved in a backup branch.")
         case .unpushed: L("Some commits exist only on this Mac. They are kept when you remove the worktree.")
         case .locked: L("Locked with “git worktree lock”. Unlock it before removing.")
@@ -92,6 +96,7 @@ extension Worktree {
         if error != nil { return .unreadable }
         if missing { return .missing }
         if operation != nil { return .operation }
+        if nested != nil { return .nested }
         if !changes.isEmpty { return .uncommitted }
         if unpushed > 0 || orphaned > 0 { return .unpushed }
         if locked { return .locked }

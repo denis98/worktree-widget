@@ -130,6 +130,7 @@ struct MainView: View {
         let open = [
             tree.error == nil ? nil : L("unreadable"),
             tree.operation.map { L("\($0) in progress") },
+            tree.nested.map { L("contains “\($0)”") },
             tree.locked ? L("locked") : nil,
             tree.changes.isEmpty ? nil : L("\(tree.changes.count) uncommitted"),
             tree.unpushed == 0 ? nil : L("\(tree.unpushed) commits not pushed"),

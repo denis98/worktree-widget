@@ -3,7 +3,7 @@ import SwiftUI
 /// Legend of the symbols and answers to what the numbers mean.
 struct HelpView: View {
     // From harmless to blocked, the order in which people meet them.
-    private let states: [WorktreeState] = [.clean, .unpushed, .uncommitted, .operation, .inUse, .locked, .missing, .unreadable]
+    private let states: [WorktreeState] = [.clean, .unpushed, .uncommitted, .operation, .nested, .inUse, .locked, .missing, .unreadable]
 
     @State private var showsSymbols = true
 

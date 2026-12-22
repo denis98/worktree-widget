@@ -27,14 +27,18 @@ import WidgetKit
         if !quiet { busy = L("Checking worktrees…") }
         let folders = folders
         do {
-            var fresh = try await Task.detached { try scan(folders: folders) }.value
+            var (fresh, unreadable) = try await Task.detached { try scan(folders: folders) }.value
             let old = Dictionary(trees.map { ($0.path, $0) }, uniquingKeysWith: { a, _ in a })
             for i in fresh.indices {
+                // Found while measuring. Only cheap to check again whether it is still there.
+                if fresh[i].nested == nil, let nested = old[fresh[i].path]?.nested,
+                   FileManager.default.fileExists(atPath: "\(fresh[i].path)/\(nested)/.git") { fresh[i].nested = nested }
                 fresh[i].bytes = old[fresh[i].path]?.bytes
                 fresh[i].measured = measureAll ? nil : old[fresh[i].path]?.measured
             }
             trees = fresh
             checked = Date()
+            if !quiet, !unreadable.isEmpty { show(L("Git could not read these repositories:") + "\n" + unreadable.joined(separator: "\n"), isError: true) }
         } catch { show(error.localizedDescription, isError: true) }
         working = false
         if !quiet { busy = nil }
@@ -55,9 +59,10 @@ import WidgetKit
         while let tree = trees.first(where: {
             !$0.missing && !failed.contains($0.path) && Date().timeIntervalSince($0.measured ?? .distantPast) > 21_600
         }) {
-            let bytes = try? await Task.detached { try diskUsage(tree.path) }.value
+            let (bytes, nested) = await Task.detached { (try? diskUsage(tree.path), try? nestedWork(in: tree.path)) }.value
             guard let bytes, let i = trees.firstIndex(where: { $0.path == tree.path }) else { failed.insert(tree.path); continue }
             trees[i].bytes = bytes
+            trees[i].nested = nested ?? trees[i].nested
             trees[i].measured = Date()
         }
         publish()
@@ -102,6 +107,18 @@ import WidgetKit
     }
 
     func confirmAndRemove(_ tree: Worktree) {
+        busy = L("Checking worktrees…")
+        Task {
+            let ignored = await Task.detached { Result { tree.missing ? [] : try ignoredFiles(tree) } }.value
+            busy = nil
+            switch ignored {
+            case .success(let files): confirm(tree, ignored: files)
+            case .failure(let error): show(error.localizedDescription, isError: true)
+            }
+        }
+    }
+
+    private func confirm(_ tree: Worktree, ignored: [String]) {
         let alert = NSAlert()
         alert.messageText = L("Remove “\(tree.name)”?")
         var parts = worktreeSize([tree]).map { [$0] } ?? []
@@ -117,7 +134,6 @@ import WidgetKit
             parts.append(L("\(tree.unpushed) commits not pushed") + ". " + (tree.branch.map { L("They stay in the local branch “\($0)”.") } ?? ""))
         }
         if tree.missing { parts.append(L("The folder is already missing. Only the entry in Git is removed.")) }
-        let ignored = ignoredFiles(tree)
         if !ignored.isEmpty { parts.append(L("These files ignored by Git are deleted for good:") + "\n" + excerpt(ignored)) }
         alert.informativeText = parts.joined(separator: "\n\n")
         ask(alert, confirm: tree.needsBackup ? L("Back up and remove") : L("Remove"), targets: [tree], backup: tree.needsBackup)

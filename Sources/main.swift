@@ -45,6 +45,18 @@ import SwiftUI
     }
 }
 
+/// An app without a Dock icon never shows its menu, but ⌘W, ⌘C and the like only work if there is one.
+@MainActor func shortcuts() -> NSMenu {
+    let menu = NSMenu(), items = NSMenu()
+    menu.addItem(withTitle: "", action: nil, keyEquivalent: "").submenu = items
+    for (title, action, key) in [
+        ("Close", #selector(NSWindow.performClose(_:)), "w"), ("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"),
+        ("Copy", #selector(NSText.copy(_:)), "c"), ("Select All", #selector(NSText.selectAll(_:)), "a"),
+        ("Hide", #selector(NSApplication.hide(_:)), "h"), ("Quit", #selector(NSApplication.terminate(_:)), "q"),
+    ] { items.addItem(withTitle: title, action: action, keyEquivalent: key) }
+    return menu
+}
+
 let arguments = CommandLine.arguments
 if arguments.contains("--self-test") {
     do { try selfTest(); exit(0) } catch { print("FAIL", error.localizedDescription); exit(1) }
@@ -60,6 +72,7 @@ if arguments.contains("--enable-login-item") {
 }
 MainActor.assumeIsolated {
     let app = NSApplication.shared
+    app.mainMenu = shortcuts()
     app.delegate = AppDelegate.shared
     app.setActivationPolicy(.accessory)
     app.run()

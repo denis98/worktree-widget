@@ -48,6 +48,7 @@ A click on the widget opens the window with all worktrees. The ⓘ button, also 
 | 🟡 arrow up | commits that are not pushed | one by one, the local branch stays |
 | 🟠 pencil | uncommitted work | one by one, after a backup |
 | 🟣 circling arrows | rebase, merge, cherry-pick, revert or bisect in progress | no, finish or abort it first |
+| 🟤 box | another worktree, or a repository with work of its own, lies inside | no, move or remove it first |
 | 🔵 play | a running process works in this folder | no |
 | ⚪️ lock | locked with `git worktree lock` | no |
 | ⚪️ question mark | the folder is gone, only Git's entry is left | one by one |
@@ -60,6 +61,8 @@ If several apply, the most urgent one is shown.
 - The app runs `git worktree remove`, never with `--force`, and checks the state again right before.
 - Branches stay.
 - Uncommitted work, including new files, is first committed to a new local branch `backup/<name>-<date>`. Commits that only a detached HEAD points to are kept there as well.
+- Changes hidden with `git update-index --skip-worktree` or `--assume-unchanged` count as uncommitted work and are saved too.
+- A worktree is kept if another worktree or a repository with work of its own lies inside it, even in an ignored folder.
 - **Files ignored by Git are deleted for good**, for example `.env` and `node_modules`. The dialog says so before anything happens.
 
 ## How it decides
@@ -74,6 +77,7 @@ If several apply, the most urgent one is shown.
 
 - Repositories are found up to six folder levels below the folders you choose. Worktrees of bare repositories and of submodules are not found.
 - "Pushed" means that a remote branch contains the commits. After a squash merge with a deleted branch, a worktree therefore still shows unpushed commits.
+- Git runs the filters a repository configures, such as Git LFS, just like `git status` in the terminal. Only choose folders with repositories you trust.
 - Tested on macOS 15 with Apple silicon. macOS 14 and Intel should work but are untested.
 
 ## Development
