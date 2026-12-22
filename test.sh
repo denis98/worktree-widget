@@ -11,7 +11,7 @@ ROOT=$PWD
 cd "$TMP"
 swiftc -target "$(uname -m)-apple-macos14" -c -parse-as-library -emit-localized-strings -emit-localized-strings-path "$TMP" \
     "$ROOT"/Sources/Agent.swift "$ROOT"/Sources/Core.swift "$ROOT"/Sources/Status.swift "$ROOT"/Sources/Model.swift \
-    "$ROOT"/Sources/MainView.swift "$ROOT"/Sources/Widget.swift
+    "$ROOT"/Sources/HelpView.swift "$ROOT"/Sources/MainView.swift "$ROOT"/Sources/Widget.swift
 cd "$ROOT"
 python3 - "$TMP" <<'PY'
 import glob, json, plistlib, re, subprocess, sys

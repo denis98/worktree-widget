@@ -31,20 +31,20 @@ This builds the app on your Mac, copies it to `~/Applications` and opens it.
 
 1. Choose the folders that contain your Git repositories.
 2. Right-click the desktop, choose **Edit Widgets…**, search for "Worktree" and drag a size onto the desktop.
-3. Turn on **Start at login** in the app's ⋯ menu. The app collects the data for the widget in the background.
+3. Turn on **Start at login** in the window's ⋯ menu. The app collects the data for the widget in the background.
 
-A click on the widget opens the window with all worktrees:
+A click on the widget opens the window with all worktrees. The ⓘ button, also in the medium and large widget, explains every symbol:
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/window-dark.png">
-  <img src="docs/window-light.png" width="512" alt="The window lists unused and recently used worktrees with state, agent, age and size, and a button to clean up.">
+  <img src="docs/window-light.png" alt="The window lists unused and recently used worktrees with state, agent, age and size, and a button to clean up. Next to it the legend of all symbols.">
 </picture>
 
 ## States
 
 | Symbol | Meaning | Can be removed |
 |---|---|---|
-| 🟢 check mark | everything committed and pushed | yes, also with **Clean up safely** once unused |
+| 🟢 check mark | everything committed and pushed | yes, also with **Clean up** once unused |
 | 🟡 arrow up | commits that are not pushed | one by one, the local branch stays |
 | 🟠 pencil | uncommitted work | one by one, after a backup |
 | 🟣 circling arrows | rebase, merge, cherry-pick, revert or bisect in progress | no, finish or abort it first |

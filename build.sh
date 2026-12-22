@@ -14,7 +14,7 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$EXT/Contents/MacOS" "$EXT/Contents/Resources"
 
 SHARED="Sources/Agent.swift Sources/Core.swift Sources/Status.swift"
-swiftc -O -target "$TARGET" $SHARED Sources/Model.swift Sources/MainView.swift Sources/Snapshot.swift Sources/SelfTest.swift \
+swiftc -O -target "$TARGET" $SHARED Sources/Model.swift Sources/HelpView.swift Sources/MainView.swift Sources/Snapshot.swift Sources/SelfTest.swift \
     Sources/main.swift -o "$APP/Contents/MacOS/WorktreeWidget" &
 APP_BUILD=$!
 swiftc -O -target "$TARGET" -parse-as-library -application-extension $SHARED Sources/Widget.swift \

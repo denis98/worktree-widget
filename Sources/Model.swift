@@ -7,6 +7,8 @@ import WidgetKit
     @Published var busy: String?
     @Published var note: String?
     @Published var noteIsError = false
+    @Published var showsHelp = false
+    @Published var checked = Date()
     @Published var folders = UserDefaults.standard.stringArray(forKey: "folders") ?? [] {
         didSet { UserDefaults.standard.set(folders, forKey: "folders") }
     }
@@ -32,6 +34,7 @@ import WidgetKit
                 fresh[i].measured = measureAll ? nil : old[fresh[i].path]?.measured
             }
             trees = fresh
+            checked = Date()
         } catch { show(error.localizedDescription, isError: true) }
         working = false
         if !quiet { busy = nil }
@@ -101,7 +104,7 @@ import WidgetKit
     func confirmAndRemove(_ tree: Worktree) {
         let alert = NSAlert()
         alert.messageText = L("Remove “\(tree.name)”?")
-        var parts = worktreeSize([tree]).map { [L("\($0) used")] } ?? []
+        var parts = worktreeSize([tree]).map { [$0] } ?? []
         if !tree.changes.isEmpty {
             alert.alertStyle = .critical
             alert.messageText = L("“\(tree.name)” has uncommitted work")

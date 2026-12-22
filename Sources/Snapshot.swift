@@ -30,20 +30,27 @@ import SwiftUI
         view.frame(width: width, height: height)
             .background(Color(nsColor: .windowBackgroundColor), in: RoundedRectangle(cornerRadius: 22))
             .clipShape(RoundedRectangle(cornerRadius: 22))
-            .shadow(color: .black.opacity(0.25), radius: 12, y: 5)
+            .shadow(color: .black.opacity(0.22), radius: 14, y: 6)
     }
     func widget(_ size: StatusView.Size, _ width: CGFloat, _ height: CGFloat) -> some View {
         card(StatusView(status: model.status, size: size).padding(16), width, height)
     }
+    func panel(_ view: some View) -> some View {
+        view.background(Color(nsColor: .windowBackgroundColor), in: RoundedRectangle(cornerRadius: 12)).shadow(color: .black.opacity(0.22), radius: 14, y: 6)
+    }
+    func render(_ view: NSView) -> NSBitmapImageRep {
+        RunLoop.main.run(until: Date().addingTimeInterval(0.6))
+        let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
+        view.cacheDisplay(in: view.bounds, to: bitmap)
+        return bitmap
+    }
     func save(_ name: String, _ view: some View) throws {
-        let host = NSHostingView(rootView: view.padding(36)
-            .background(LinearGradient(colors: [.indigo, .teal], startPoint: .topLeading, endPoint: .bottomTrailing)))
+        let host = NSHostingView(rootView: view.padding(40)
+            .background(LinearGradient(colors: [Color(red: 0.42, green: 0.47, blue: 0.72), Color(red: 0.45, green: 0.68, blue: 0.72)],
+                                       startPoint: .topLeading, endPoint: .bottomTrailing)))
         let window = NSWindow(contentRect: NSRect(origin: .zero, size: host.fittingSize), styleMask: [.borderless], backing: .buffered, defer: false)
         window.contentView = host
-        RunLoop.main.run(until: Date().addingTimeInterval(0.4))
-        let bitmap = host.bitmapImageRepForCachingDisplay(in: host.bounds)!
-        host.cacheDisplay(in: host.bounds, to: bitmap)
-        try bitmap.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: folder + "/\(name).png"))
+        try render(host).representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: folder + "/\(name).png"))
     }
     for (suffix, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
         NSApplication.shared.appearance = NSAppearance(named: appearance)
@@ -51,6 +58,17 @@ import SwiftUI
             VStack(alignment: .leading, spacing: 24) { widget(.medium, 364, 170); widget(.small, 170, 170) }
             widget(.large, 364, 382)
         })
-        try save("window-\(suffix)", card(MainView(model: model), 440, 620))
+        // The real window with title bar and toolbar, laid out far off screen.
+        let window = makeWindow(model)
+        window.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
+        window.orderFrontRegardless()
+        let bitmap = render(window.contentView!.superview!)
+        let image = NSImage(size: window.frame.size)
+        image.addRepresentation(bitmap)
+        window.orderOut(nil)
+        try save("window-\(suffix)", HStack(alignment: .top, spacing: 24) {
+            Image(nsImage: image).clipShape(RoundedRectangle(cornerRadius: 11)).shadow(color: .black.opacity(0.22), radius: 14, y: 6)
+            panel(HelpView())
+        })
     }
 }

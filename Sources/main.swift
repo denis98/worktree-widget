@@ -6,11 +6,7 @@ import SwiftUI
     static let shared = AppDelegate()  // NSApplication only keeps a weak reference to its delegate
     let model = Model()
     lazy var window: NSWindow = {
-        let window = NSWindow(contentViewController: NSHostingController(rootView: MainView(model: model)))
-        window.title = L("Worktrees")
-        window.styleMask = [.titled, .closable, .resizable]
-        window.isReleasedWhenClosed = false
-        window.setContentSize(NSSize(width: 440, height: 640))
+        let window = makeWindow(model)
         window.center()
         window.setFrameAutosaveName("main")
         return window
@@ -40,6 +36,7 @@ import SwiftUI
     // A click on the widget. "cleanup" only opens the question, nothing is removed without an answer.
     func application(_ application: NSApplication, open urls: [URL]) {
         showWindow()
+        if urls.contains(where: { $0.host() == "help" }) { model.showsHelp = true }
         guard urls.contains(where: { $0.host() == "cleanup" }) else { return }
         Task {
             while model.busy != nil { try? await Task.sleep(for: .seconds(0.2)) }

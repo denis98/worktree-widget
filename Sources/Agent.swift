@@ -64,19 +64,30 @@ enum Agent: String, Codable, CaseIterable {
         try? bitmap.representation(using: .png, properties: [:])?.write(to: iconFile, options: .atomic)
     }
 
-    /// The icon of the installed app, or its initial.
-    @ViewBuilder func icon(size: CGFloat) -> some View {
-        Group {
-            if let image = NSImage(contentsOf: iconFile) {
-                Image(nsImage: image).resizable()
-            } else {
-                Text(rawValue.prefix(1)).font(.system(size: size * 0.7, weight: .bold, design: .rounded))
-                    .frame(width: size, height: size)
-                    .background(.quaternary, in: RoundedRectangle(cornerRadius: size * 0.25))
+    fileprivate var image: NSImage? { NSImage(contentsOf: iconFile) }
+}
+
+/// The icon of the installed app or its initial. Without an agent it leaves the space empty, so columns stay aligned.
+struct AgentIcon: View {
+    let agent: Agent?
+    let size: CGFloat
+
+    var body: some View {
+        if let agent {
+            Group {
+                if let image = agent.image {
+                    Image(nsImage: image).resizable()
+                } else {
+                    Text(agent.rawValue.prefix(1)).font(.system(size: size * 0.65, weight: .semibold, design: .rounded))
+                        .frame(width: size * 0.86, height: size * 0.86)
+                        .background(.quaternary, in: RoundedRectangle(cornerRadius: size * 0.2))
+                }
             }
+            .frame(width: size, height: size)
+            .accessibilityLabel(L("Managed by \(agent.rawValue)"))
+            .help(L("Managed by \(agent.rawValue)"))
+        } else {
+            Color.clear.frame(width: size, height: size).accessibilityHidden(true)
         }
-        .frame(width: size, height: size)
-        .accessibilityLabel(L("Managed by \(rawValue)"))
-        .help(L("Managed by \(rawValue)"))
     }
 }
