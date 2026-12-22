@@ -62,9 +62,15 @@ enum Agent: String, Codable, CaseIterable {
         NSWorkspace.shared.icon(forFile: app.path).draw(in: NSRect(x: 0, y: 0, width: 64, height: 64))
         NSGraphicsContext.restoreGraphicsState()
         try? bitmap.representation(using: .png, properties: [:])?.write(to: iconFile, options: .atomic)
+        Self.images[self] = nil
     }
 
-    fileprivate var image: NSImage? { NSImage(contentsOf: iconFile) }
+    // Drawn in every row, so the file is only read once.
+    @MainActor private static var images: [Agent: NSImage] = [:]
+    @MainActor fileprivate var image: NSImage? {
+        if Self.images[self] == nil { Self.images[self] = NSImage(contentsOf: iconFile) }
+        return Self.images[self]
+    }
 }
 
 /// The icon of the installed app or its initial. Without an agent it leaves the space empty, so columns stay aligned.

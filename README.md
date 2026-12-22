@@ -12,7 +12,7 @@ Coding agents create a worktree for every task and rarely clean up after themsel
 - **On the desktop.** A real WidgetKit widget in three sizes.
 - **Disk space** of every worktree, including `node_modules` and build output.
 - **Unused worktrees.** You choose after how many days a worktree counts as unused.
-- **Careful cleanup.** One click removes what is committed, pushed and unused. Uncommitted work is saved first.
+- **Careful cleanup.** One click removes what is committed, pushed and unused. Or select several worktrees with ⌘ or ⇧ and remove them together. Uncommitted work is saved first.
 - **Knows your agents.** Recognizes worktrees of Claude, Codex, Cursor, Conductor, Windsurf, Antigravity and OpenCode.
 - **Private.** No network access, no analytics.
 - English, German, French and Spanish.
@@ -45,16 +45,18 @@ A click on the widget opens the window with all worktrees. The ⓘ button, also 
 | Symbol | Meaning | Can be removed |
 |---|---|---|
 | 🟢 check mark | everything committed and pushed | yes, also with **Clean up** once unused |
-| 🟡 arrow up | commits that are not pushed | one by one, the local branch stays |
-| 🟠 pencil | uncommitted work | one by one, after a backup |
+| 🟡 arrow up | commits that are not pushed | when you pick it, the local branch stays |
+| 🟠 pencil | uncommitted work | when you pick it, after a backup |
 | 🟣 circling arrows | rebase, merge, cherry-pick, revert or bisect in progress | no, finish or abort it first |
 | 🟤 box | another worktree, or a repository with work of its own, lies inside | no, move or remove it first |
 | 🔵 play | a running process works in this folder | no |
 | ⚪️ lock | locked with `git worktree lock` | no |
-| ⚪️ question mark | the folder is gone, only Git's entry is left | one by one |
+| ⚪️ question mark | the folder is gone, only Git's entry is left | when you pick it |
 | 🔴 cross | Git could not read it | no |
 
 If several apply, the most urgent one is shown.
+
+“When you pick it” means with its trash button, or by selecting one or more worktrees and choosing **Remove** at the bottom, in the context menu or with the Delete key.
 
 ## What happens when you remove a worktree
 
